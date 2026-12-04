@@ -5,6 +5,7 @@ public import redub.plugin.api;
 import redub.logging;
 import redub.package_searching.api;
 import d_dependencies;
+import std.traits : getUDAs;
 
 
 ///vX.X.X
@@ -288,6 +289,8 @@ struct PluginExecution
     }
 }
 
+struct LangAlias { string value; }
+
 RedubLanguages redubLanguage(string input)
 {
     import redub.api;
@@ -297,6 +300,12 @@ RedubLanguages redubLanguage(string input)
         {
             case mem:
                 return __traits(getMember, RedubLanguages, mem);
+            
+            // insert altername names.
+            static foreach(altname; getUDAs!(__traits(getMember, RedubLanguages, mem), LangAlias)) {
+                case altname.value:
+                    return __traits(getMember, RedubLanguages, mem);
+            }
         }
         default:break;
     }
@@ -307,6 +316,8 @@ enum RedubLanguages : ubyte
 {
     D,
     C,
+
+    @LangAlias("C++")
     CPP
 }
 

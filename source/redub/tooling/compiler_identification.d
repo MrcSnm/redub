@@ -16,6 +16,7 @@ enum AcceptedCompiler : ubyte
     gcc,
     gxx,
     clang,
+    clangxx,
     ///Microsoft MSVC compiler
     cl
 }
@@ -66,6 +67,7 @@ struct CompilerBinary
             case gcc: return "gcc";
             case gxx: return "g++";
             case clang: return "clang";
+            case clangxx: return "clang++";
             case cl: return "cl";
             case invalid: return null;
         }
@@ -125,6 +127,7 @@ immutable string[] supportedDCompilers = [
 
 immutable string[] supportedCCompilers = [
     "cl",
+    "clang++",
     "clang",
     "g++",
     "gcc",
@@ -301,12 +304,15 @@ private struct ToolchainConstraints
 {
     bool hasDmd;
     bool hasLdc;
+    bool hasNmc;
     string dmd;
     string ldc;
+    string nmc;
 
     bool positiveDmd() const { return hasDmd && dmd != "no"; }
     bool positiveLdc() const { return hasLdc && ldc != "no"; }
-    bool restricted() const { return positiveDmd || positiveLdc; }
+    bool positiveNmc() const { return hasNmc && nmc != "no"; }
+    bool restricted() const { return positiveDmd || positiveLdc || positiveNmc; }
 
     bool allows(AcceptedCompiler c) const
     {
@@ -314,6 +320,8 @@ private struct ToolchainConstraints
             return (!hasDmd || positiveDmd) && (!restricted || positiveDmd);
         if(c == AcceptedCompiler.ldc2)
             return (!hasLdc || positiveLdc) && (!restricted || positiveLdc);
+        if(c == AcceptedCompiler.nmc)
+            return (!hasNmc || positiveNmc) && (!restricted || positiveNmc);
         return !restricted;
     }
 }
@@ -341,6 +349,14 @@ private bool parseToolchainConstraints(JSONValue requirements, out ToolchainCons
                 constraints.dmd = requirement;
                 break;
             case "ldc":
+                constraints.hasLdc = true;
+                constraints.ldc = requirement;
+                break;
+            case "nmc":
+                constraints.hasNmc = true;
+                constraints.nmc = requirement;
+
+                // By extension LDC is supported.
                 constraints.hasLdc = true;
                 constraints.ldc = requirement;
                 break;
@@ -423,6 +439,13 @@ bool satisfiesToolchainRequirements(JSONValue requirements, const ref CompilerBi
                 if(d.compiler == AcceptedCompiler.dmd && !satisfiesVersion(d.version_.toString, requirement))
                 {
                     failure = "Requires DMD "~requirement~", but the selected DMD is "~d.version_.toString~".";
+                    return false;
+                }
+                break;
+            case "nmc":
+                if(d.compiler == AcceptedCompiler.nmc && !satisfiesVersion(d.version_.toString, requirement))
+                {
+                    failure = "Requires NMC "~requirement~", but the selected NMC is "~d.version_.toString~".";
                     return false;
                 }
                 break;

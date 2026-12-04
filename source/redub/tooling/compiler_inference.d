@@ -188,9 +188,10 @@ private immutable bool function(string compilerOrPath, string vString, out Compi
     &tryInferLdc
 ];
 
-private immutable bool function(string compilerOrPath, string vString, out CompilerBinary comp)[4] cCompilersInference = [
+private immutable bool function(string compilerOrPath, string vString, out CompilerBinary comp)[5] cCompilersInference = [
     &tryInferCl,
     &tryInferClang,
+    &tryInferClangxx,
     &tryInferGcc,
     &tryInferGxx,
 ];
@@ -293,6 +294,19 @@ private bool tryInferClang(string compilerOrPath, string vString, out CompilerBi
     import redub.logging;
     string type = compilerOrPath.baseName.stripExtension;
     if(type != "clang" && !type.startsWith("clang-") && !type.endsWith("-clang")) return false;
+    ptrdiff_t indexRight;
+    string clangVerStr = inBetween(vString, "clang version ", "\n", indexRight);
+    comp = CompilerBinary(AcceptedCompiler.clang, compilerOrPath, SemVer(clangVerStr), SemVer(clangVerStr), vString);
+    warnTitle("Clang Compiler detected.", " Beware that it is still very untested.");
+    return true;
+}
+
+private bool tryInferClangxx(string compilerOrPath, string vString, out CompilerBinary comp)
+{
+    import std.path;
+    import redub.logging;
+    string type = compilerOrPath.baseName.stripExtension;
+    if(type != "clang++" && !type.startsWith("clang++-") && !type.endsWith("-clang++")) return false;
     ptrdiff_t indexRight;
     string clangVerStr = inBetween(vString, "clang version ", "\n", indexRight);
     comp = CompilerBinary(AcceptedCompiler.clang, compilerOrPath, SemVer(clangVerStr), SemVer(clangVerStr), vString);

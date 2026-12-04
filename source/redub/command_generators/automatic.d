@@ -32,6 +32,8 @@ string[] getCompilationFlags(const BuildConfiguration cfg, CompilationInfo s, st
     {
         case gxx:
             return redub.command_generators.gnu_based.parseBuildConfiguration(cfg, s, mainPackHash, isRoot, cppExt);
+        case clangxx:
+            return redub.command_generators.clang.parseBuildConfiguration(cfg, s, mainPackHash, isRoot, cppExt);
         case clang:
             return redub.command_generators.clang.parseBuildConfiguration(cfg, s, mainPackHash, isRoot, cppExt);
         case cl:
@@ -63,6 +65,8 @@ string[][] getPerSourceCompilationFlags(const BuildConfiguration cfg, Compilatio
     switch(cfg.getCompiler(s.compiler).compiler) with(AcceptedCompiler)
     {
         case clang:
+            return redub.command_generators.clang.parsePerSourceBuildConfiguration(cfg, s, cacheDir, cppExt);
+        case clangxx:
             return redub.command_generators.clang.parsePerSourceBuildConfiguration(cfg, s, cacheDir, cppExt);
         case gxx:
             return redub.command_generators.gnu_based.parsePerSourceBuildConfiguration(cfg, s, cacheDir, cppExt);

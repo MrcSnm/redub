@@ -246,7 +246,7 @@ JSONValue sdlToJSON(SDLNode[] sdl)
 		ret["preGeneratePlugins"] = preGeneratePlugins;
 	if(postGeneratePlugins.data.object !is null)
 		ret["postGeneratePlugins"] = postGeneratePlugins;
-	if(preBuildPlugins.data.object !is null)
+	if(preBuildPlugins.data.object !is null && preBuildPlugins.data.object.length > 0)
 		ret["preBuildPlugins"] = preBuildPlugins;
 
 	if(configurations.array.length != 0)
