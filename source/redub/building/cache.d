@@ -428,6 +428,7 @@ DirectoryFilterType filterTypeFromCompiler(const ref BuildRequirements cfg, cons
         case dmd, ldc2, nmc: return DirectoryFilterType.d;
         case gcc: return DirectoryFilterType.c;
         case gxx: return DirectoryFilterType.cpp;
+        case clangxx: return DirectoryFilterType.cpp;
         case clang, cl: return DirectoryFilterType.cpp;
         case invalid: return DirectoryFilterType.none;
     }

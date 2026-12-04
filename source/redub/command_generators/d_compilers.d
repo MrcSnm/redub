@@ -182,7 +182,7 @@ string function(ValidDFlags) getFlagMapper(CompilerBinary comp)
         case AcceptedCompiler.ldc2: return &ldcFlags;
         case AcceptedCompiler.nmc: return &nmcFlags;
         case AcceptedCompiler.gcc, AcceptedCompiler.gxx: return &gccFlags;
-        case AcceptedCompiler.clang: return &clangFlags;
+        case AcceptedCompiler.clang, AcceptedCompiler.clangxx: return &clangFlags;
         case AcceptedCompiler.cl: return &clFlags;
         case AcceptedCompiler.invalid: throw new RedubException(comp.bin);
     }
