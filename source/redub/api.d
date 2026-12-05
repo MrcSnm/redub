@@ -143,10 +143,22 @@ struct ResolveInfo
 {
     bool force;
     BundleType bundle;
+    ///Forces the configuration selected for a package in the dependency graph.
+    ///The key is the package name, optionally with a sub package (e.g. "renderer:gl").
+    string[string] configOverrides;
 
     static fromArgs(const ArgsDetails args)
     {
-        return ResolveInfo(args.args.build.force, args.args.bundle);
+        import std.string : indexOf;
+        string[string] configOverrides;
+        foreach(sc; args.args.overrideConfigs)
+        {
+            auto idx = sc.indexOf('/');
+            if(idx == -1)
+                throw new RedubException("Expected \"<package>/<configuration>\" as argument to --override-config.");
+            configOverrides[sc[0 .. idx]] = sc[idx+1 .. $];
+        }
+        return ResolveInfo(args.args.build.force, args.args.bundle, configOverrides);
     }
 }
 
@@ -1245,7 +1257,7 @@ ProjectDetails resolveDependencies(
         }
     }
 
-    ProjectNode tree = getProjectTree(res);
+    ProjectNode tree = getProjectTree(res, resolveInfo.configOverrides);
 
     if(cDetails.combinedBuild)
         tree.combine();

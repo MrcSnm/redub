@@ -9,7 +9,7 @@ import std.traits : getUDAs;
 
 
 ///vX.X.X
-enum RedubVersionOnly = "v1.38.5";
+enum RedubVersionOnly = "v1.38.6";
 ///Redub vX.X.X
 enum RedubVersionShort = "Redub "~RedubVersionOnly;
 ///Redub vX.X.X - Description

@@ -17,10 +17,12 @@ import redub.parsers.automatic;
  * Params:
  *   req = Root project to build
  *   info = Compilation information for parsing dependencies
+ *   configOverrides = Forces the configuration selected for a dependency. The key is
+ *   the package name, optionally with a sub package (e.g. "renderer:gl").
  * Returns: A tree out of the BuildRequirements, with all its compilation flags merged. It is the final step
  * before being able to correctly use the compilation flags
  */
-ProjectNode getProjectTree(RootParseResult res)
+ProjectNode getProjectTree(RootParseResult res, string[string] configOverrides = null)
 {
     import redub.parsers.json;
     import std.datetime.stopwatch;
@@ -29,9 +31,20 @@ ProjectNode getProjectTree(RootParseResult res)
     ProjectNode[string] visited;
     ProjectNode[] queue = [tree];
     StopWatch treeSw = StopWatch(AutoStart.yes);
-    getProjectTreeImpl(queue, res, subConfigs, visited);
+    getProjectTreeImpl(queue, res, subConfigs, configOverrides, visited);
     if(hasLogLevel(LogLevel.vverbose))
         infos("Project tree built in ", treeSw.peek.total!"msecs", "ms");
+
+    if(configOverrides.length)
+    {
+        import redub.api : RedubException;
+        bool[string] presentPackages;
+        foreach(node; tree.collapse)
+            presentPackages[node.name] = true;
+        foreach(packageName; configOverrides.byKey)
+            if(packageName !in presentPackages)
+                throw new RedubException("Package '"~packageName~"', marked for configuration override, is not present in the dependency graph.");
+    }
 
     StopWatch cycleSw = StopWatch(AutoStart.yes);
     detectCycle(tree);
@@ -99,6 +112,8 @@ void detectCycle(ProjectNode t)
  *   queue = A queue for breadth first traversal
  *   info = Compiler information for parsing nodes
  *   subConfigurations = A map of subConfiguration[dependencyName] for mapping sub configuration matching
+ *   configOverrides = A map of configuration[dependencyName] which takes precedence over
+ *   both subConfigurations and the dependency's own configuration.
  *   visited = Cache for unique matching
  *   for saving CPU and memory instead of needing to recursively iterate all the time.
  *   This was moved here because it already implements the `visited` pattern inside the tree,
@@ -111,6 +126,7 @@ private void getProjectTreeImpl(
     ref ProjectNode[] queue,
     RootParseResult res,
     string[string] subConfigurations,
+    string[string] configOverrides,
     ref ProjectNode[string] visited, 
 )
 {
@@ -123,7 +139,9 @@ private void getProjectTreeImpl(
                 continue;
             ProjectNode* visitedDep = dep.name in visited;
             ProjectNode depNode;
-            if(dep.subConfiguration.isDefault && dep.name in subConfigurations)
+            if(dep.name in configOverrides)
+                dep.subConfiguration = BuildRequirements.Configuration(configOverrides[dep.name], false);
+            else if(dep.subConfiguration.isDefault && dep.name in subConfigurations)
                 dep.subConfiguration = BuildRequirements.Configuration(subConfigurations[dep.name], false);
             if(visitedDep)
             {

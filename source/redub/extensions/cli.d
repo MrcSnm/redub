@@ -21,7 +21,7 @@ ProjectDetails resolveDependencies(string[] args, bool isDescribeOnly = false, b
 
 
     ProjectDetails ret =  redub.api.resolveDependencies(
-        ResolveInfo(argsD.args.build.force, argsD.args.bundle),
+        argsD.resolveInfo(),
         argsD.cDetails,
         argsD.proj,
         argsD.dubVars,

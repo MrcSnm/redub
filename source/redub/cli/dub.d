@@ -144,6 +144,10 @@ struct DubArguments
     @("config|c")
     string config;
 
+    @("Overrides the configuration selected for a package in the dependency graph. Format: <package>[:<subpackage>]/<configuration>. Can be used multiple times.")
+    @("override-config")
+    string[] overrideConfigs;
+
     @("Removes all cached build results, including shared dependency and compiler caches")
     @("all")
     bool cleanAll;
