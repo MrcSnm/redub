@@ -9,7 +9,7 @@ import std.traits : getUDAs;
 
 
 ///vX.X.X
-enum RedubVersionOnly = "v1.38.6";
+enum RedubVersionOnly = "v1.38.7";
 ///Redub vX.X.X
 enum RedubVersionShort = "Redub "~RedubVersionOnly;
 ///Redub vX.X.X - Description
@@ -1481,9 +1481,10 @@ class ProjectNode
             }
 
         }
-        static void finishMerging(ProjectNode target, ProjectNode input, ref bool[ProjectNode] linkPropagated)
+        static void finishMerging(ProjectNode target, ProjectNode input, ref bool[ProjectNode] linkPropagated, OS targetOS, ISA isa)
         {
             import redub.misc.path;
+            import redub.command_generators.commons : getOutputName, isWindows;
             vvlog("Merge ", input.name, " ---> ", target.name);
             target.requirements.cfg = target.requirements.cfg.mergeVersions(input.requirements.cfg);
             ///Do not leak import dirs/flags between C/C++ and D.
@@ -1509,9 +1510,12 @@ class ProjectNode
                 case autodetect: throw new Exception("Node should not be autodetect at this point");
                 case library, staticLibrary, dynamicLibrary:
                         BuildConfiguration other = input.requirements.cfg.clone;
+                        ///Windows links DLL dependencies through their import library.
+                        TargetType linkType = targetOS.isWindows && other.targetType == TargetType.dynamicLibrary
+                            ? TargetType.staticLibrary : other.targetType;
                         ///Add the artifact full path to the target
                         target.requirements.extra.librariesFullPath.exclusiveMerge(
-                            [buildNormalizedPath(other.outputDirectory, other.targetName)]
+                            [buildNormalizedPath(other.outputDirectory, getOutputName(linkType, other.targetName, targetOS, isa))]
                         );
                         target.requirements.cfg = target.requirements.cfg.mergeFrameworks(other);
                         target.requirements.cfg = target.requirements.cfg.mergeLibraries(other);
@@ -1567,7 +1571,7 @@ class ProjectNode
                 {
                     ProjectNode p = node.parent[i];
                     if(!hasPrivateRelationship(p, node))
-                       finishMerging(p, node, linkPropagated);
+                       finishMerging(p, node, linkPropagated, targetOS, isa);
                     else
                         privatesToMerge~= [p, node];
                 }
@@ -1577,10 +1581,10 @@ class ProjectNode
                 dfs.pop();
             }
         }
-        static void finishPrivate(ProjectNode[] privatesToMerge, ProjectNode[] dependenciesToRemove, ref bool[ProjectNode] linkPropagated)
+        static void finishPrivate(ProjectNode[] privatesToMerge, ProjectNode[] dependenciesToRemove, ref bool[ProjectNode] linkPropagated, OS targetOS, ISA isa)
         {
             for(int i = 0; i < privatesToMerge.length; i+= 2)
-                finishMerging(privatesToMerge[i], privatesToMerge[i+1], linkPropagated);
+                finishMerging(privatesToMerge[i], privatesToMerge[i+1], linkPropagated, targetOS, isa);
             foreach(node; dependenciesToRemove)
             {
                 vlog("Project ", node.name, " is a ", node.requirements.cfg.targetType == TargetType.sourceLibrary ? "sourceLibrary" : "none",". Becoming independent.");
@@ -1611,7 +1615,7 @@ class ProjectNode
         finishPublic(this, visitedBuffer, linkPropagatedBuffer, privatesToMerge, dependenciesToRemove, targetOS, isa, dfs);
         inLogLevel(LogLevel.vverbose, vvlog("finishPublic finished at ", sw.peek.total!"msecs", "ms"));
 
-        finishPrivate(privatesToMerge, dependenciesToRemove, linkPropagatedBuffer);
+        finishPrivate(privatesToMerge, dependenciesToRemove, linkPropagatedBuffer, targetOS, isa);
         inLogLevel(LogLevel.vverbose,  vvlog("finishPrivate finished at ", sw.peek.total!"msecs", "ms"));
 
         visitedBuffer.clear();
@@ -1845,19 +1849,13 @@ struct ProjectNodeDfs
 
 void putLinkerFiles(const ProjectNode tree, out string[] dataContainer, OS os, ISA isa)
 {
-    import std.algorithm.iteration;
-    import redub.command_generators.commons;
+    import redub.command_generators.commons : append;
     import std.range;
-    import std.path;
 
     if(tree.requirements.cfg.targetType.isStaticLibrary)
         dataContainer~= tree.getOutputName(os, isa);
 
-    dataContainer = dataContainer.append(tree.requirements.extra.librariesFullPath.map!((string libPath)
-    {
-        import redub.misc.path;
-        return redub.misc.path.buildNormalizedPath(dirName(libPath), getOutputName(TargetType.staticLibrary, baseName(libPath), os, isa));
-    }).retro);
+    dataContainer = dataContainer.append(tree.requirements.extra.librariesFullPath.retro);
 }
 
 void putSourceFiles(const ProjectNode tree, out string[] dataContainer)

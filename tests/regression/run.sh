@@ -1058,6 +1058,86 @@ test_posix_c_dynamic_library()
     fi
 }
 
+test_dynamic_library_dependency()
+{
+    if [ "$WINDOWS" -eq 1 ] || [ "$(uname -s 2>/dev/null)" != "Linux" ]; then
+        skip dynamic_library_dependency "requires a Linux host"
+        return
+    fi
+    local dc=dmd
+    if ! command -v dmd >/dev/null 2>&1; then
+        if command -v ldc2 >/dev/null 2>&1; then
+            dc=ldc2
+        else
+            skip dynamic_library_dependency "no D compiler found"
+            return
+        fi
+    fi
+    local name="dyndep$SUFFIX"
+    local depname="dyndep_lib$SUFFIX"
+    local d="$WORK/dyndep"
+    local log="$WORK/dyndep.log"
+    mkdir -p "$d/source" "$d/dep/source"
+    printf '%s\n' '{"name":"'"$name"'","targetPath":"build","dependencies":{"'"$depname"'":{"path":"dep"}}}' > "$d/dub.json"
+    printf '%s\n' 'extern(C) int dep_value(); void main(){assert(dep_value()==42);}' > "$d/source/app.d"
+    printf '%s\n' '{"name":"'"$depname"'","targetType":"dynamicLibrary","targetPath":"build","sourcePaths":["source"]}' > "$d/dep/dub.json"
+    printf '%s\n' 'export extern(C) int dep_value(){return 42;}' > "$d/dep/source/dep.d"
+
+    if ! redub_in "$d" 120 "$log" build --force --compiler="$dc"; then
+        fail dynamic_library_dependency "link against the shared library failed ($(detail "$log"))"
+        return
+    fi
+    if [ -z "$(find "$d/dep/build" -maxdepth 1 -name '*.so' -print -quit 2>/dev/null)" ]; then
+        fail dynamic_library_dependency "dependency produced no shared library"
+        return
+    fi
+    pass dynamic_library_dependency
+}
+
+test_single_file_plugin_first_build()
+{
+    if ! command -v ldc2 >/dev/null 2>&1 && ! command -v dmd >/dev/null 2>&1; then
+        skip single_file_plugin_first_build "no D compiler found"
+        return
+    fi
+    local name="plugroot$SUFFIX"
+    local plugin="plg$SUFFIX"
+    local d="$WORK/plugfirst"
+    local log="$WORK/plugfirst.log"
+    mkdir -p "$d/source"
+    printf '%s\n' '{"name":"'"$name"'","targetPath":"build","plugins":{"'"$plugin"'":"'"$plugin"'.d"},"postGeneratePlugins":{"'"$plugin"'":["generated.txt"]}}' > "$d/dub.json"
+    printf '%s\n' 'void main(){}' > "$d/source/app.d"
+    cat > "$d/$plugin.d" <<EOF
+module $plugin;
+import redub.plugin.api;
+class P : RedubPlugin
+{
+    extern(C) ref RedubPluginStatus preGenerate(RedubPluginData input, out RedubPluginData output, const ref string[] args, return ref RedubPluginStatus status)
+    {
+        return status = RedubPluginStatus.success();
+    }
+    extern(C) ref RedubPluginStatus postGenerate(RedubPluginData input, out RedubPluginData output, const ref string[] args, return ref RedubPluginStatus status)
+    {
+        import std.file;
+        std.file.write(args[0], "ok");
+        return status = RedubPluginStatus.success();
+    }
+    void postBuild() {}
+}
+mixin PluginEntrypoint!P;
+EOF
+
+    if ! redub_in "$d" 180 "$log" build; then
+        fail single_file_plugin_first_build "first build failed ($(detail "$log"))"
+        return
+    fi
+    if [ ! -f "$d/generated.txt" ]; then
+        fail single_file_plugin_first_build "plugin did not run on the first build"
+        return
+    fi
+    pass single_file_plugin_first_build
+}
+
 test_path_with_spaces()
 {
     if [ "$WINDOWS" -eq 1 ] || [ "$(uname -s 2>/dev/null)" != "Linux" ]; then
@@ -1882,6 +1962,8 @@ test_external_target_commands
 test_makefile_lib_zlib
 test_plugin_fetch_zlib
 test_posix_c_dynamic_library
+test_dynamic_library_dependency
+test_single_file_plugin_first_build
 test_path_with_spaces
 test_mini_regex_matches
 test_compiler_detection_cc

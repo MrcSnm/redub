@@ -535,8 +535,7 @@ AdvCacheFormula getCopyCacheFormula(string mainPackHash, const BuildRequirements
 
     string[] extraRequirements = [];
     if (req.cfg.targetType.isLinkedSeparately)
-        extraRequirements = req.extra.librariesFullPath.map!(
-            (libPath) => getLibraryPath(libPath, req.cfg.outputDirectory, s.targetOS)).array;
+        extraRequirements = req.extra.librariesFullPath.dup;
 
     return AdvCacheFormula.make(
         &hashFunction,//DO NOT use sourcePaths since importPaths is always custom + sourcePaths

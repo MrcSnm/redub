@@ -86,8 +86,7 @@ string[] parseLinkConfiguration(const ThreadBuildData data, CompilationInfo s, s
             ///Use library full path for the base file
             cmds = mapAppendReverse(cmds, data.extra.librariesFullPath, (string l)
             {
-                string libPath = getOutputName(TargetType.staticLibrary, l, s.targetOS);
-                return c.isDCompiler ? "-L"~libPath : libPath;
+                return c.isDCompiler ? "-L"~l : l;
             });
             if(emitStartGroup)
                 cmds~= c.isDCompiler ? "-L--end-group" : "-Wl,--end-group";
@@ -137,7 +136,7 @@ string[] parseLinkConfigurationCL(const ThreadBuildData data, CompilationInfo s,
             cmds~= "/DLL";
 
         cmds = mapAppendReverse(cmds, data.extra.librariesFullPath,
-            (string l) => (l~getLibraryExtension(s.targetOS)).escapePath);
+            (string l) => l.escapePath);
         cmds = mapAppendPrefix(cmds, libraryPaths, "/LIBPATH:", true);
         if(includeOutput)
             putSourceFiles(cmds, null, [cacheDir], null, null, ".obj");
@@ -191,7 +190,7 @@ string[] parseLinkConfigurationMSVC(const ThreadBuildData data, CompilationInfo 
         if(targetType.isAnyLibrary)
             cmds~= getTargetTypeFlag(targetType, c);
 
-        cmds = mapAppendReverse(cmds, data.extra.librariesFullPath, (string l) => (l~getLibraryExtension(s.targetOS)).escapePath);
+        cmds = mapAppendReverse(cmds, data.extra.librariesFullPath, (string l) => l.escapePath);
 
         cmds = mapAppendPrefix(cmds, linkFlags, "-L", false);
 

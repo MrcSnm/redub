@@ -150,6 +150,8 @@ void buildPlugin(string pluginName, string inputFile, CompilationInfo cInfo)
         warnLegacyPreBuild(inputFile);
         throw new Exception("Plugin link failed for '"~pluginName~"': "~linkResult.output);
     }
+    ///The link output is written to the cache, so deliver it like a root build does.
+    copyOutputBestEffort(inDir, b.outputDirectory);
 
     scope(exit)
     {
